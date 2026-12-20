@@ -117,3 +117,7 @@ by an agent:
 - [Operate](https://www.panargus.dev/docs/operate.md) - users, projects, ingest keys
 - [Integrate](https://www.panargus.dev/docs/integrate.md) - OpenTelemetry, Braintrust, Langfuse
 - [Analyze](https://www.panargus.dev/docs/analyze.md) - ask an agent about your traces over MCP
+
+## License
+
+[Apache License 2.0](LICENSE).

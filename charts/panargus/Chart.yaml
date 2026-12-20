@@ -2,7 +2,7 @@ apiVersion: v2
 name: panargus
 description: Self-hosted Panargus - an observability and evaluation store for AI agents.
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "26.12.17.1"
 kubeVersion: ">=1.26.0-0"
 home: https://www.panargus.dev
@@ -14,3 +14,5 @@ keywords:
   - ai-agents
   - opentelemetry
   - evaluation
+annotations:
+  artifacthub.io/license: Apache-2.0
