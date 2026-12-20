@@ -28,9 +28,9 @@ storage:
   # reserved past end-of-file so `du` under-reports it. Too small a volume makes
   # the server exit immediately with `Available space: 0.00 B`.
   #
-  # Either leave this at 100Gi, or set `wal.segmentSize` below to shrink the
+  # Either leave this at 200Gi, or set `wal.segmentSize` below to shrink the
   # reservation. The chart refuses to install a combination that cannot work.
-  size: 100Gi
+  size: 200Gi
   storageClass: ""
   accessModes:
     - ReadWriteOnce

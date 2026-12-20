@@ -15,7 +15,7 @@ helm repo update
 helm install panargus panargus/panargus --namespace panargus --create-namespace
 ```
 
-On a laptop, CI, or any node without ~100 GB to spare, shrink the write-ahead log first - see
+On a laptop, CI, or any node without a couple of hundred gigabytes to spare, shrink the write-ahead log first - see
 [Storage](#storage), which is the one setting worth reading before you install:
 
 ```sh
@@ -56,7 +56,7 @@ So either give it room, or shrink the segments:
 
 | Setting | For | Volume needed |
 |---|---|---|
-| default | real storage, production throughput | `storage.size: 100Gi` |
+| default | real storage, production throughput | `storage.size: 200Gi` |
 | `wal.segmentSize: 16Mi` | laptops, CI, small nodes | ~4-8 GiB |
 
 The chart refuses to install a combination that cannot work, rather than letting the pod crash-loop
@@ -78,7 +78,7 @@ with [the integrate guide](https://www.panargus.dev/docs/integrate.md).
 | Key | Default | Notes |
 |---|---|---|
 | `image.tag` | chart `appVersion` | The image is public; no pull secret needed. Pin it. |
-| `storage.size` | `100Gi` | See [Storage](#storage). |
+| `storage.size` | `200Gi` | See [Storage](#storage). |
 | `storage.retain` | `true` | Volume survives `helm uninstall`. It holds your traces. |
 | `wal.segmentSize` | `""` (2 GiB) | Set `16Mi` for small disks. |
 | `auth.adminPassword` | generated | Kept across upgrades; set to supply your own. |

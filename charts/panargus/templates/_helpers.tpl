@@ -101,11 +101,11 @@ quantity with a suffix we do not parse) is assumed to be large enough.
 {{- $gi := regexFind "^[0-9]+Gi$" $size -}}
 {{- $mi := regexFind "^[0-9]+Mi$" $size -}}
 {{- if $mi -}}
-{{- fail (printf "storage.size is %s, far too small for the write-ahead log. Set wal.segmentSize (e.g. 16Mi) and storage.size to at least 4Gi, or raise storage.size to 100Gi." $size) -}}
+{{- fail (printf "storage.size is %s, far too small for the write-ahead log. Set wal.segmentSize (e.g. 16Mi) and storage.size to at least 4Gi, or raise storage.size to 200Gi." $size) -}}
 {{- else if $gi -}}
 {{- $n := $gi | trimSuffix "Gi" | atoi -}}
 {{- if lt $n 64 -}}
-{{- fail (printf "storage.size is %s but the server preallocates its write-ahead log with 2 GiB segments and needs ~100Gi. Either raise storage.size to 100Gi, or set wal.segmentSize=16Mi to shrink the reservation (then %s is fine)." $size $size) -}}
+{{- fail (printf "storage.size is %s but the server preallocates its write-ahead log with 2 GiB segments and needs room to grow. Either raise storage.size to 200Gi, or set wal.segmentSize=16Mi to shrink the reservation (then %s is fine)." $size $size) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
