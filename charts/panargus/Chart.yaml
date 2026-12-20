@@ -1,0 +1,16 @@
+apiVersion: v2
+name: panargus
+description: Self-hosted Panargus - an observability and evaluation store for AI agents.
+type: application
+version: 0.1.0
+appVersion: "26.12.17.1"
+kubeVersion: ">=1.26.0-0"
+home: https://www.panargus.dev
+sources:
+  - https://github.com/Panargus/panargus-helm
+keywords:
+  - observability
+  - tracing
+  - ai-agents
+  - opentelemetry
+  - evaluation

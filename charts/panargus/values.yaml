@@ -1,0 +1,140 @@
+# Self-hosted Panargus. One StatefulSet running the Panargus server image, which
+# serves the HTTP API, the Console and the MCP endpoint by itself. Nothing else
+# is deployed: the Cloud API gateway is not part of self-hosting.
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ghcr.io/panargus/panargus
+  # Defaults to the chart's appVersion. The image is public, so no pull secret
+  # is needed; pin a version rather than tracking `latest` in anything you keep.
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# This chart deploys a single server. Replicating Panargus means forming a Raft
+# group across pods, which needs stable peer identity and is deliberately not
+# attempted here - raising this number would give you N independent servers
+# sharing nothing, which is never what you want.
+replicaCount: 1
+
+storage:
+  enabled: true
+  # A fresh server PREALLOCATES its write-ahead log before a row is written:
+  # with the default 2 GiB segments that is tens of gigabytes, and the space is
+  # reserved past end-of-file so `du` under-reports it. Too small a volume makes
+  # the server exit immediately with `Available space: 0.00 B`.
+  #
+  # Either leave this at 100Gi, or set `wal.segmentSize` below to shrink the
+  # reservation. The chart refuses to install a combination that cannot work.
+  size: 100Gi
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  # Keep the volume when the release is uninstalled. Panargus holds your traces.
+  retain: true
+
+wal:
+  # Write-ahead log segment size. Empty means the server default (2 GiB), which
+  # is the right choice on real storage. For a laptop, a CI run or a small node,
+  # set something like 16Mi - it cuts the preallocation to a couple of gigabytes
+  # at the cost of throughput on a loaded node.
+  segmentSize: ""
+
+auth:
+  # The server ships a passwordless `default` user. This chart creates a real
+  # admin and locks `default` on first start, so the server is never reachable
+  # without a credential.
+  adminUser: admin
+  # Leave empty to generate one on install and keep it across upgrades.
+  adminPassword: ""
+  # Use a Secret you manage instead. It must hold an `admin-password` key.
+  existingSecret: ""
+
+observe:
+  # `enforced` makes issued pk-/sk- ingest keys authenticate. Under `open` - the
+  # server's own default - a key is accepted as a username and every SDK ingest
+  # fails with `Authentication failed`, so `enforced` is the sane default for a
+  # deployment whose whole point is receiving traces from somewhere else.
+  apiKeyMode: enforced
+
+service:
+  type: ClusterIP
+  httpPort: 8123
+  nativePort: 9000
+  annotations: {}
+
+ingress:
+  # Exposes the HTTP port only (API, Console, MCP). The cluster planes are never
+  # routed through an Ingress.
+  enabled: false
+  className: ""
+  annotations: {}
+  host: panargus.example.com
+  path: /
+  pathType: Prefix
+  tls: []
+
+resources:
+  requests:
+    cpu: "1"
+    memory: 2Gi
+  limits:
+    memory: 8Gi
+
+# Extra server arguments, appended last so they win.
+extraArgs: []
+
+# Extra environment variables for the server container.
+extraEnv: []
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  fsGroup: 101
+  runAsNonRoot: true
+  runAsUser: 101
+  runAsGroup: 101
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: false
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# First boot provisions the schemas and preallocates the write-ahead log, which
+# can take minutes on slow storage. The startup probe is what tolerates that;
+# liveness only takes over once the server has answered once.
+startupProbe:
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 120
+
+livenessProbe:
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 6
+
+readinessProbe:
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# A loaded server takes about ten seconds to shut down cleanly - closing
+# connections, stopping the loader, flushing storages.
+terminationGracePeriodSeconds: 60
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []

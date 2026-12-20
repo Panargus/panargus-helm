@@ -1,0 +1,40 @@
+Panargus {{ .Chart.AppVersion }} is installed as {{ include "panargus.fullname" . }}.
+
+1. Get the admin password:
+
+   kubectl -n {{ .Release.Namespace }} get secret {{ include "panargus.secretName" . }} \
+     -o jsonpath='{.data.admin-password}' | base64 -d; echo
+
+2. Reach the server:
+{{- if .Values.ingress.enabled }}
+
+   http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.host }}
+{{- else }}
+
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "panargus.fullname" . }} {{ .Values.service.httpPort }}:{{ .Values.service.httpPort }}
+
+   The Console is at http://localhost:{{ .Values.service.httpPort }}/console
+{{- end }}
+
+3. Check it, remembering that the two surfaces take different credentials -
+   basic auth for SQL, a Bearer token for the REST and MCP endpoints:
+
+   curl -u admin:<password> "http://localhost:{{ .Values.service.httpPort }}/?query=SELECT%20version()"
+   curl -H "Authorization: Bearer admin:<password>" http://localhost:{{ .Values.service.httpPort }}/v1/project
+
+The passwordless `default` user was locked during installation, so the password
+above is the only way in. Keep it.
+
+Next: https://www.panargus.dev/docs/operate.md to create a project and an ingest
+key, then https://www.panargus.dev/docs/integrate.md to send traces.
+{{ if not .Values.storage.enabled }}
+WARNING: storage.enabled is false. The server is writing to an emptyDir and every
+trace is lost when the pod restarts. Use this for a smoke test only.
+{{- end }}
+{{- if ne .Values.observe.apiKeyMode "enforced" }}
+
+WARNING: observe.apiKeyMode is {{ .Values.observe.apiKeyMode | quote }}. Issued
+pk-/sk- ingest keys will NOT authenticate, and every SDK ingest using one fails
+with `Authentication failed`. Set observe.apiKeyMode=enforced unless you have a
+specific reason not to.
+{{- end }}

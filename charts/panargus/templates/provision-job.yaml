@@ -1,0 +1,101 @@
+{{- /*
+A fresh server has a passwordless `default` user with full rights. Leaving it is
+not an option for anything reachable, so this hook creates the real admin and
+locks `default` once the server is serving.
+
+It runs on install and upgrade, and is idempotent: if the admin credential
+already works the server is already provisioned and only the lock is re-asserted.
+It does not guess - if neither the admin credential nor a fresh server's
+`default` can authenticate, it fails loudly rather than leaving a half-configured
+server behind.
+*/ -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "panargus.fullname" . }}-provision
+  labels:
+    {{- include "panargus.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "5"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        {{- include "panargus.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: provision
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: provision
+          image: {{ include "panargus.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: PANARGUS_HOST
+              value: {{ include "panargus.fullname" . }}
+            - name: PANARGUS_PORT
+              value: {{ .Values.service.nativePort | quote }}
+            - name: ADMIN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "panargus.secretName" . }}
+                  key: admin-user
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "panargus.secretName" . }}
+                  key: admin-password
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              C="panargus client --host $PANARGUS_HOST --port $PANARGUS_PORT"
+
+              echo "waiting for the server to serve queries..."
+              i=0
+              until $C --user "$ADMIN_USER" --password "$ADMIN_PASSWORD" --query "SELECT 1" >/dev/null 2>&1 \
+                 || $C --query "SELECT 1" >/dev/null 2>&1; do
+                i=$((i+1))
+                if [ "$i" -ge 120 ]; then
+                  echo "server did not answer within 120s" >&2
+                  exit 1
+                fi
+                sleep 1
+              done
+
+              if $C --user "$ADMIN_USER" --password "$ADMIN_PASSWORD" --query "SELECT 1" >/dev/null 2>&1; then
+                echo "admin '$ADMIN_USER' already provisioned"
+                AUTH="--user $ADMIN_USER --password $ADMIN_PASSWORD"
+              else
+                echo "fresh server - creating admin '$ADMIN_USER' via the default user"
+                $C --query "CREATE USER IF NOT EXISTS \`$ADMIN_USER\` IDENTIFIED WITH sha256_password BY '$ADMIN_PASSWORD'"
+                # GRANT CURRENT GRANTS, not GRANT ALL: the latter fails over
+                # SHOW NAMED COLLECTIONS SECRETS.
+                $C --query "GRANT CURRENT GRANTS ON *.* TO \`$ADMIN_USER\` WITH GRANT OPTION"
+                AUTH="--user $ADMIN_USER --password $ADMIN_PASSWORD"
+                $C $AUTH --query "SELECT 1" >/dev/null
+                echo "admin created and verified"
+              fi
+
+              # Idempotent, and re-asserted on every upgrade in case a restored
+              # volume or a manual UNLOCK left it open.
+              $C $AUTH --query "ALTER USER default ACCOUNT LOCK"
+              echo "default user locked"
+
+              if $C --query "SELECT 1" >/dev/null 2>&1; then
+                echo "default still authenticates after ACCOUNT LOCK" >&2
+                exit 1
+              fi
+              echo "provisioning complete"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi

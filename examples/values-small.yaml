@@ -1,0 +1,14 @@
+# A laptop, a CI run, or any node without ~100 GB to spare. Shrinks the
+# write-ahead log reservation from tens of gigabytes to a couple.
+storage:
+  size: 8Gi
+
+wal:
+  segmentSize: 16Mi
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 1Gi
+  limits:
+    memory: 4Gi

@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "panargus.fullname" . }}
+  labels:
+    {{- include "panargus.labels" . | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "panargus.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.httpPort }}
+      targetPort: http
+    - name: native
+      port: {{ .Values.service.nativePort }}
+      targetPort: native
+---
+# Stable per-pod DNS. Not needed by a single server, but it is what peer
+# formation will use when this chart grows a replicated mode, and StatefulSets
+# require a governing service regardless.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "panargus.fullname" . }}-headless
+  labels:
+    {{- include "panargus.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "panargus.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.httpPort }}
+      targetPort: http
+    - name: native
+      port: {{ .Values.service.nativePort }}
+      targetPort: native
